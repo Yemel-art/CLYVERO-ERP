@@ -38,6 +38,10 @@ export const gradesApi = {
     const { data } = await apiClient.put<ApiResponse<null>>(`/grades/grade-sheets/${sheetId}`, { scores });
     if (!data.success) throw new Error(data.message);
   },
+  async publishGradeSheet(sheetId: string) {
+    const { data } = await apiClient.post<ApiResponse<{ published_assessments: number }>>(`/grades/grade-sheets/${sheetId}/publish`);
+    return unwrap(data);
+  },
   async listAssessments(params: { term_id?: string; class_id?: string; subject_id?: string; status?: string } = {}) {
     const { data } = await apiClient.get<ApiResponse<Assessment[]>>('/grades/assessments', { params });
     return unwrap(data);
