@@ -80,9 +80,10 @@ export const studentSchema = z.object({
   }
 });
 
-export type StudentFormValues = z.infer<typeof studentSchema>;
+export type StudentFormValues = z.input<typeof studentSchema>;
+export type StudentFormData = z.output<typeof studentSchema>;
 
-export function cleanStudentPayload(values: StudentFormValues): Record<string, unknown> {
+export function cleanStudentPayload(values: StudentFormData): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(values)) {
     if (value === '' || value === undefined) continue;

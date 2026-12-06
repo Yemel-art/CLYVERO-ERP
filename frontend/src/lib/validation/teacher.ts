@@ -24,9 +24,10 @@ export const teacherSchema = z.object({
   create_user_account: z.boolean().optional(),
 });
 
-export type TeacherFormValues = z.infer<typeof teacherSchema>;
+export type TeacherFormValues = z.input<typeof teacherSchema>;
+export type TeacherFormData = z.output<typeof teacherSchema>;
 
-export function cleanTeacherPayload(v: TeacherFormValues): Record<string, unknown> {
+export function cleanTeacherPayload(v: TeacherFormData): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, val] of Object.entries(v)) {
     if (val === '' || val === undefined || val === null) continue;
