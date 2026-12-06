@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
-import { teacherSchema, cleanTeacherPayload, type TeacherFormValues } from '@/lib/validation/teacher';
+import { teacherSchema, cleanTeacherPayload, type TeacherFormValues, type TeacherFormData } from '@/lib/validation/teacher';
 import type { Teacher } from '@/types/teacher';
 
 interface Props {
@@ -48,7 +48,7 @@ function defaultsFor(initial?: Teacher): TeacherFormValues {
 export function TeacherForm({ initial, isSubmitting, isEdit, submitLabel = 'Save teacher', onSubmit, onCancel, serverErrors }: Props) {
   const {
     register, handleSubmit, formState: { errors }, setError, clearErrors,
-  } = useForm<TeacherFormValues>({
+  } = useForm<TeacherFormValues, unknown, TeacherFormData>({
     resolver: zodResolver(teacherSchema),
     defaultValues: defaultsFor(initial),
   });
@@ -64,7 +64,7 @@ export function TeacherForm({ initial, isSubmitting, isEdit, submitLabel = 'Save
     }
   }, [clearErrors, serverErrors, setError]);
 
-  const submit: SubmitHandler<TeacherFormValues> = async (values) => {
+  const submit: SubmitHandler<TeacherFormData> = async (values) => {
     await onSubmit(cleanTeacherPayload(values));
   };
 

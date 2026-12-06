@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
-import { studentSchema, type StudentFormValues, cleanStudentPayload } from '@/lib/validation/student';
+import { studentSchema, type StudentFormValues, type StudentFormData, cleanStudentPayload } from '@/lib/validation/student';
 import { GENDER_OPTIONS } from '@/types/student';
 import {
   CYCLES,
@@ -81,7 +81,7 @@ export function StudentForm({ initial, isSubmitting, submitLabel = 'Save student
     formState: { errors },
     setError,
     setValue,
-  } = useForm<StudentFormValues>({
+  } = useForm<StudentFormValues, unknown, StudentFormData>({
     resolver: zodResolver(studentSchema),
     defaultValues: defaultsFor(initial),
   });
@@ -157,7 +157,7 @@ export function StudentForm({ initial, isSubmitting, submitLabel = 'Save student
     setValue('speciality', selectedClass.speciality ?? '', { shouldValidate: true });
   }, [selectedClass, setValue]);
 
-  const submit: SubmitHandler<StudentFormValues> = async (values) => {
+  const submit: SubmitHandler<StudentFormData> = async (values) => {
     await onSubmit(cleanStudentPayload(values));
   };
 
