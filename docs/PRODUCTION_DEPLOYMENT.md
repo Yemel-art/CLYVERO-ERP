@@ -79,7 +79,7 @@ Never commit `.env`, Gmail app passwords, database passwords, `APP_KEY`, or back
 6. Install locked PHP dependencies with `composer install --no-dev --prefer-dist --optimize-autoloader`.
 7. Run `php artisan migrate --force`.
 8. Seed only roles and permissions. Never run demo/full seeders against production.
-9. Create the first platform administrator with `php artisan clyvero:create-platform-administrator`.
+9. Create the first platform administrator with `php artisan clyvero:platform-admin`.
 10. Run `php artisan storage:link` if the deployment serves public storage locally.
 11. Run `php artisan optimize` after all environment values are final.
 12. Build Next.js with `npm ci && npm run type-check && npm run build`.
