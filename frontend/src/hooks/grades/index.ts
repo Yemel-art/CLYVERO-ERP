@@ -62,6 +62,14 @@ export function useUpdateGradeSheet() {
   });
 }
 
+export function usePublishGradeSheet() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (sheetId: string) => gradesApi.publishGradeSheet(sheetId),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['grades'] }); },
+  });
+}
+
 export function useRecordEntries(id: string) {
   const qc = useQueryClient();
   return useMutation({

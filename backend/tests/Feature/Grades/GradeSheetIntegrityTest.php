@@ -81,6 +81,12 @@ final class GradeSheetIntegrityTest extends TestCase
         $this->assertSame(3, Assessment::query()->count());
         $this->assertSame(9, GradeEntry::query()->count());
 
+        $sheetId = Assessment::query()->value('grade_sheet_id');
+        $this->postJson("/api/v1/grades/grade-sheets/{$sheetId}/publish")
+            ->assertOk()
+            ->assertJsonPath('data.published_assessments', 3);
+        $this->assertSame(0, Assessment::query()->where('status', Assessment::STATUS_DRAFT)->count());
+
         $incomplete = $payload;
         $incomplete['title'] = 'Incomplete attempt';
         array_pop($incomplete['subjects'][0]['entries']);

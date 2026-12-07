@@ -9,6 +9,7 @@ Route::prefix('grades')->group(function (): void {
     Route::post('/grade-sheets',                       [GradesController::class, 'storeGradeSheet']);
     Route::get('/grade-sheets',                        [GradesController::class, 'gradeSheets']);
     Route::put('/grade-sheets/{sheetId}',              [GradesController::class, 'updateGradeSheet']);
+    Route::post('/grade-sheets/{sheetId}/publish',     [GradesController::class, 'publishGradeSheet']);
     Route::get('/assessments',                       [GradesController::class, 'index']);
     Route::post('/assessments',                      [GradesController::class, 'store']);
     Route::get('/assessments/{assessment}',          [GradesController::class, 'show']);

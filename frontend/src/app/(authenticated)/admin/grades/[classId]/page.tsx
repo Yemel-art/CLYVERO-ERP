@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Plus, ArrowRight, ArrowLeft, Trophy, FileText, Pencil } from 'lucide-react';
+import { Plus, ArrowRight, ArrowLeft, Trophy, FileText, Pencil, Send } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
@@ -13,7 +13,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
 import { Avatar } from '@/components/ui/Avatar';
 import { useClass, useTerms } from '@/hooks/academic';
-import { useAssessments, useCreateGradeSheet, useClassRanking, useGradeSheets, useUpdateGradeSheet } from '@/hooks/grades';
+import { useAssessments, useCreateGradeSheet, useClassRanking, useGradeSheets, useUpdateGradeSheet, usePublishGradeSheet } from '@/hooks/grades';
 import type { GradeSheet } from '@/lib/api/grades';
 import type { AssessmentType } from '@/types/grades';
 import { useAuthStore } from '@/store/auth';
@@ -55,6 +55,7 @@ export default function ClassGradebookPage() {
   const { data: gradeSheets } = useGradeSheets(classId, termId);
   const createSheet = useCreateGradeSheet();
   const updateSheet = useUpdateGradeSheet();
+  const publishSheet = usePublishGradeSheet();
   const { data: ranking } = useClassRanking(classId, termId, false);
 
   const [open, setOpen] = useState(false);
@@ -146,6 +147,16 @@ export default function ClassGradebookPage() {
     }
   };
 
+  const publishGradeSheet = async (sheet: GradeSheet) => {
+    if (!window.confirm(`Publish “${sheet.title}”? Students and parents will see these grades.`)) return;
+    try {
+      await publishSheet.mutateAsync(sheet.id);
+      toast.success('Grade sheet published. Report cards can now use these grades.');
+    } catch (error: any) {
+      toast.error(apiErrorMessage(error, 'Could not publish the grade sheet.'));
+    }
+  };
+
   return (
     <div>
       <PageHeader
@@ -233,8 +244,14 @@ export default function ClassGradebookPage() {
                       <td className="capitalize">{sheet.type}</td><td>{sheet.date}</td>
                       <td>{sheet.students.length}</td><td>{sheet.subjects.length}</td>
                       <td><Badge variant={sheet.status === 'published' ? 'success' : 'warning'}>{sheet.status}</Badge></td>
-                      <td className="text-right"><Button size="sm" variant="outline"
-                        leftIcon={<Pencil className="h-3 w-3" />} onClick={() => openSheet(sheet)}>Open & edit</Button></td>
+                      <td className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <Button size="sm" variant="outline"
+                            leftIcon={<Pencil className="h-3 w-3" />} onClick={() => openSheet(sheet)}>Open & edit</Button>
+                          {sheet.status === 'draft' && <Button size="sm" leftIcon={<Send className="h-3 w-3" />}
+                            isLoading={publishSheet.isPending} onClick={() => void publishGradeSheet(sheet)}>Publish</Button>}
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

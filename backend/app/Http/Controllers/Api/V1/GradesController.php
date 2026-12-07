@@ -219,6 +219,26 @@ final class GradesController extends ApiController
         return $this->ok(null, 'Grade sheet updated successfully.');
     }
 
+    public function publishGradeSheet(Request $request, string $sheetId): JsonResponse
+    {
+        abort_unless($request->user()?->hasPermission('grade.publish'), 403);
+
+        $assessments = Assessment::query()->where('grade_sheet_id', $sheetId)->get();
+        abort_if($assessments->isEmpty(), 404);
+
+        foreach ($assessments as $assessment) {
+            $this->ensureTeacherAssignment($request, $assessment);
+        }
+
+        DB::transaction(function () use ($assessments): void {
+            foreach ($assessments as $assessment) {
+                $this->grades->publishAssessment($assessment);
+            }
+        });
+
+        return $this->ok(['published_assessments' => $assessments->count()], 'Grade sheet published.');
+    }
+
     public function show(Assessment $assessment): JsonResponse
     {
         abort_unless(request()->user()?->hasPermission('grade.view'), 403);
