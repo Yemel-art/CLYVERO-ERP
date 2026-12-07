@@ -120,6 +120,24 @@ class AcademicApiTest extends TestCase
         ]);
     }
 
+    public function test_subjects_in_the_same_school_can_share_a_colour(): void
+    {
+        Sanctum::actingAs($this->admin, ['*']);
+
+        $payload = [
+            'name' => 'Subject One',
+            'code' => 'SUB1',
+            'education_system' => 'both',
+            'coefficient' => 1,
+            'color' => '#2563eb',
+        ];
+
+        $this->postJson('/api/v1/subjects', $payload)->assertCreated();
+        $payload['name'] = 'Subject Two';
+        $payload['code'] = 'SUB2';
+        $this->postJson('/api/v1/subjects', $payload)->assertCreated();
+    }
+
     public function test_class_detail_student_count_always_matches_returned_roster(): void
     {
         Sanctum::actingAs($this->admin, ['*']);

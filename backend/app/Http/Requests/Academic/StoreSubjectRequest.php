@@ -29,7 +29,6 @@ class StoreSubjectRequest extends FormRequest
                 'nullable',
                 'string',
                 'regex:/^#[0-9a-fA-F]{6}$/',
-                Rule::unique('subjects', 'color')->where('school_id', $schoolId)->ignore($id)->whereNull('deleted_at'),
             ],
             'description' => ['nullable', 'string', 'max:500'],
             'is_active'   => ['sometimes', 'boolean'],

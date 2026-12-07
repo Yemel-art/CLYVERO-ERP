@@ -16,6 +16,9 @@ const DEFAULT_COLORS = [
   '#2563eb', '#7c3aed', '#dc2626', '#16a34a', '#ea580c',
   '#0891b2', '#db2777', '#ca8a04', '#4f46e5', '#9333ea',
   '#0f766e', '#65a30d', '#f59e0b', '#be123c', '#475569',
+  '#0369a1', '#6d28d9', '#b91c1c', '#15803d', '#c2410c',
+  '#0e7490', '#be185d', '#a16207', '#3730a3', '#7e22ce',
+  '#115e59', '#3f6212', '#d97706', '#9f1239', '#334155',
 ];
 
 export default function SubjectsPage() {
@@ -63,7 +66,9 @@ export default function SubjectsPage() {
       }
       setOpen(false);
     } catch (err: any) {
-      toast.error(err?.response?.data?.message ?? 'Could not save subject.');
+      const validationErrors = err?.response?.data?.errors as Record<string, string[]> | undefined;
+      const firstValidationError = validationErrors ? Object.values(validationErrors).flat().find(Boolean) : undefined;
+      toast.error(firstValidationError ?? err?.response?.data?.message ?? 'Could not save subject.');
     }
   };
 
@@ -171,9 +176,8 @@ export default function SubjectsPage() {
             <div className="flex flex-wrap gap-2">
               {DEFAULT_COLORS.map((c) => (
                 <button key={c} onClick={() => setColor(c)} type="button"
-                  disabled={(subjects ?? []).some((subject) => subject.is_active && subject.id !== editing?.id && subject.color.toLowerCase() === c.toLowerCase())}
-                  title={(subjects ?? []).some((subject) => subject.is_active && subject.id !== editing?.id && subject.color.toLowerCase() === c.toLowerCase()) ? 'Already used by another subject' : `Select ${c}`}
-                  className={`h-8 w-8 rounded-full ring-2 ring-offset-2 disabled:cursor-not-allowed disabled:opacity-25 ${color === c ? 'ring-primary-600' : 'ring-transparent'}`}
+                  title={`Select ${c}`}
+                  className={`h-8 w-8 rounded-full ring-2 ring-offset-2 ${color === c ? 'ring-primary-600' : 'ring-transparent'}`}
                   style={{ backgroundColor: c }} aria-label={`Color ${c}`} />
               ))}
             </div>
