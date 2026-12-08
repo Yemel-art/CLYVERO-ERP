@@ -56,6 +56,14 @@ final class ReportCardController extends ApiController
         return $this->reports->streamPdf($student, $term);
     }
 
+    public function excel(Request $request, string $studentId, string $termId): Response
+    {
+        abort_unless($request->user()?->hasPermission('report_card.view'), 403);
+        $student = Student::findOrFail($studentId);
+        $this->authorize('view', $student);
+        return $this->reports->downloadExcel($student, Term::findOrFail($termId));
+    }
+
     public function annualData(Request $request, string $studentId, string $yearId): JsonResponse
     {
         abort_unless($request->user()?->hasPermission('report_card.view'), 403);

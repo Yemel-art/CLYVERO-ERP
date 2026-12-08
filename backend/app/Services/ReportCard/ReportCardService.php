@@ -160,7 +160,7 @@ class ReportCardService
     public function downloadPdf(Student $student, Term $term): Response
     {
         $data = $this->buildData($student, $term);
-        $pdf = Pdf::loadView('reports.report-card-compact', $data)->setPaper('a4', 'landscape');
+        $pdf = Pdf::loadView('reports.report-card-compact', $data)->setPaper('a4');
         $filename = sprintf(
             'report-card_%s_%s.pdf',
             preg_replace('/\W+/', '-', strtolower($student->full_name)),
@@ -173,9 +173,34 @@ class ReportCardService
     public function streamPdf(Student $student, Term $term): Response
     {
         $data = $this->buildData($student, $term);
-        $pdf = Pdf::loadView('reports.report-card-compact', $data)->setPaper('a4', 'landscape');
+        $pdf = Pdf::loadView('reports.report-card-compact', $data)->setPaper('a4');
 
         return $pdf->stream("report-{$student->admission_number}.pdf");
+    }
+
+    public function downloadExcel(Student $student, Term $term): StreamedResponse
+    {
+        $data = $this->buildData($student, $term);
+        $book = new Spreadsheet();
+        $sheet = $book->getActiveSheet();
+        $sheet->setTitle('Report Card');
+        $columns = $data['sequence_columns'] ?? [];
+        $headers = array_merge(['Subject'], array_map(static fn (array $column): string => $column['label'], $columns), ['Note /20', 'Coefficient', 'Total', 'Appreciation']);
+        $sheet->fromArray([['REPORT CARD'], ['Student', $data['student']['full_name']], ['Class', $data['student']['class']], ['Term', $data['term']['name']], [], $headers]);
+        $row = 7;
+        foreach ($data['grades'] as $grade) {
+            $values = array_map(static function (array $column) use ($grade): ?float {
+                $assessment = collect($grade['assessments'] ?? [])->firstWhere('column_label', $column['label']);
+                return $assessment['average'] ?? null;
+            }, $columns);
+            $weighted = $grade['average'] === null ? null : round($grade['average'] * (float) $grade['coefficient'], 2);
+            $sheet->fromArray([array_merge([$grade['name']], $values, [$grade['average'], $grade['coefficient'], $weighted, $grade['average'] === null ? '-' : ($grade['average'] >= 10 ? 'Pass' : 'Needs improvement')])], null, "A{$row}");
+            $row++;
+        }
+        foreach (range(1, count($headers)) as $column) $sheet->getColumnDimensionByColumn($column)->setAutoSize(true);
+        $sheet->getStyleByColumnAndRow(1, 6, count($headers), 6)->getFont()->setBold(true);
+        $filename = 'report-card-'.preg_replace('/\W+/', '-', strtolower($student->full_name)).'.xlsx';
+        return response()->streamDownload(function () use ($book): void { (new Xlsx($book))->save('php://output'); }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     /** @return array<string, mixed> */

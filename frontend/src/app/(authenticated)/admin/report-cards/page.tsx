@@ -83,7 +83,8 @@ export default function ReportCardsPage() {
   const annualExcelFor = async (studentId: string, name: string) => {
     if (!effectiveYear) return;
     try {
-      const res = await apiClient.get(`/reports/students/${studentId}/years/${effectiveYear}/annual-excel`, { responseType: 'blob' });
+      if (!effectiveTerm) return;
+      const res = await apiClient.get(`/reports/students/${studentId}/terms/${effectiveTerm}/excel`, { responseType: 'blob' });
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
       const a = document.createElement('a'); a.href = url; a.download = `annual-report-${name.replace(/\s+/g, '-').toLowerCase()}.xlsx`; document.body.appendChild(a); a.click(); a.remove(); window.URL.revokeObjectURL(url);
       toast.success(ui('Bulletin Excel téléchargé.', 'Excel report downloaded.'));
@@ -93,7 +94,8 @@ export default function ReportCardsPage() {
   const annualPdfFor = async (studentId: string, name: string) => {
     if (!effectiveYear) return;
     try {
-      const res = await apiClient.get(`/reports/students/${studentId}/years/${effectiveYear}/annual-pdf`, { responseType: 'blob' });
+      if (!effectiveTerm) return;
+      const res = await apiClient.get(`/reports/students/${studentId}/terms/${effectiveTerm}/download`, { responseType: 'blob' });
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
       const a = document.createElement('a'); a.href = url; a.download = `annual-report-${name.replace(/\s+/g, '-').toLowerCase()}.pdf`; document.body.appendChild(a); a.click(); a.remove(); window.URL.revokeObjectURL(url);
       toast.success(ui('Bulletin PDF téléchargé.', 'PDF report downloaded.'));
