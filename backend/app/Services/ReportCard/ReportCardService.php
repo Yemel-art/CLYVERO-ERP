@@ -46,6 +46,21 @@ class ReportCardService
         }
         abort_if($reportClass === null, 422, 'The student was not enrolled in the academic year for this term.');
         $report = $this->grades->termReportForStudent($student, $term);
+        $published = Assessment::query()->published()->where('class_id', $reportClass->id)->where('term_id', $term->id)
+            ->with(['entries' => fn ($q) => $q->where('student_id', $student->id)])->get();
+        $sequenceColumns = [];
+        foreach ($published->groupBy(fn (Assessment $assessment): string => trim((string) $assessment->title) ?: 'Sequence') as $label => $items) {
+            $sequenceColumns[$label] = ['id' => $label, 'label' => $label];
+        }
+        $sequenceColumns = array_values($sequenceColumns);
+        $grades = collect($report['subjects'])->map(function (array $grade) use ($published): array {
+            $grade['assessments'] = collect($published)->where('subject_id', $grade['subject_id'])->map(function (Assessment $assessment): array {
+                $entry = $assessment->entries->first();
+                $mark = $entry?->score !== null ? round((float) $entry->score / (float) $assessment->max_score * 20, 2) : null;
+                return ['assessment_id' => $assessment->id, 'column_label' => trim((string) $assessment->title) ?: 'Sequence', 'average' => $mark];
+            })->values()->all();
+            return $grade;
+        })->all();
 
         $rank = null;
         $classAverage = null;
@@ -117,7 +132,8 @@ class ReportCardService
                 'start_date' => $term->start_date->toDateString(),
                 'end_date' => $term->end_date->toDateString(),
             ],
-            'grades' => $report['subjects'],
+            'grades' => $grades,
+            'sequence_columns' => $sequenceColumns,
             'overall' => [
                 'average' => $report['overall_average'],
                 'class_average' => $classAverage,
@@ -171,12 +187,18 @@ class ReportCardService
         $terms = Term::query()->where('academic_year_id', $year->id)->orderBy('sequence')->get();
         $assessments = Assessment::query()->published()->where('class_id', $class->id)->whereIn('term_id', $terms->pluck('id'))
             ->with(['entries' => fn ($q) => $q->where('student_id', $student->id)])->get();
+        $assessmentLabels = [];
+        foreach ($assessments->groupBy('term_id') as $termId => $termAssessments) {
+            foreach ($termAssessments->values() as $index => $assessment) {
+                $assessmentLabels[$assessment->id] = trim((string) $assessment->title) ?: 'ES'.($index + 1);
+            }
+        }
         $rows = [];
         foreach ($class->subjects as $subject) {
-            $subjectAssessments = $assessments->where('subject_id', $subject->id)->map(function (Assessment $assessment): array {
+            $subjectAssessments = $assessments->where('subject_id', $subject->id)->map(function (Assessment $assessment) use ($assessmentLabels): array {
                 $entry = $assessment->entries->first();
                 $average = $entry?->score !== null ? round(((float) $entry->score / (float) $assessment->max_score) * 20, 2) : null;
-                return ['term_id' => $assessment->term_id, 'title' => $assessment->title, 'average' => $average,
+                return ['term_id' => $assessment->term_id, 'title' => $assessment->title, 'column_label' => $assessmentLabels[$assessment->id] ?? trim((string) $assessment->title), 'average' => $average,
                     'coefficient' => (float) $assessment->weight, 'weighted' => $average === null ? null : round($average * (float) $assessment->weight, 2)];
             })->values()->all();
             $rows[] = ['id' => $subject->id, 'name' => $subject->name, 'code' => $subject->code,
@@ -193,7 +215,7 @@ class ReportCardService
         $evaluationColumns = [];
         foreach ($terms as $term) {
             foreach ($assessments->where('term_id', $term->id)->values() as $index => $assessment) {
-                $label = trim((string) $assessment->title) ?: 'ES'.($index + 1);
+                $label = $assessmentLabels[$assessment->id] ?? (trim((string) $assessment->title) ?: 'ES'.($index + 1));
                 $key = $term->id.'-'.$label;
                 $evaluationColumns[$key] ??= ['key' => $key, 'term_id' => $term->id, 'term_name' => $term->name, 'label' => $label];
             }
@@ -210,31 +232,48 @@ class ReportCardService
         $sheet = $book->getActiveSheet();
         $sheet->setTitle('Annual Report');
         $sheet->fromArray([['ANNUAL REPORT CARD'], ['Student', $data['student']['full_name']], ['Class', $data['student']['class']], ['Academic year', $data['student']['academic_year']], []]);
-        $sheet->fromArray([['Group', 'Subject', 'Code', 'Evaluation', 'Term', 'Mark /20', 'Coefficient', 'Weighted', 'Remark']], null, 'A6');
+        $sequenceHeaders = [];
+        foreach ($data['terms'] as $term) {
+            $termColumns = collect($data['evaluation_columns'] ?? [])->where('term_id', $term['id'])->values();
+            $sequenceHeaders = array_merge($sequenceHeaders, $termColumns->isEmpty() ? ['-'] : $termColumns->pluck('label')->all());
+        }
+        $headers = array_merge(['Group', 'Subject'], $sequenceHeaders, ['Note /20', 'Coefficient', 'Total', 'Remark']);
+        $sheet->fromArray([['', '']], null, 'A5');
+        $columnOffset = 3;
+        foreach ($data['terms'] as $term) {
+            $termColumns = collect($data['evaluation_columns'] ?? [])->where('term_id', $term['id'])->count();
+            $span = max(1, $termColumns);
+            $start = $columnOffset;
+            $end = $columnOffset + $span - 1;
+            $sheet->setCellValueByColumnAndRow($start, 5, strtoupper($term['name']));
+            if ($end > $start) $sheet->mergeCellsByColumnAndRow($start, 5, $end, 5);
+            $columnOffset = $end + 1;
+        }
+        $sheet->fromArray([$headers], null, 'A6');
         $row = 7;
         foreach ($data['subjects'] as $subject) {
-            $hasAssessment = false;
-            foreach ($subject['assessments'] as $assessment) {
-                $hasAssessment = true;
-                $mark = $assessment['average'];
-                $remark = $mark === null ? '-' : ($mark >= 10 ? 'Pass' : 'Needs improvement');
-                $term = collect($data['terms'])->firstWhere('id', $assessment['term_id']);
-                $sheet->fromArray([[$subject['group'], $subject['name'], $subject['code'], $assessment['title'], $term['name'] ?? '', $mark, $assessment['coefficient'], $assessment['weighted'], $remark]], null, "A{$row}");
-                $row++;
+            $marks = collect($subject['assessments'])->pluck('average')->filter(fn ($value) => $value !== null);
+            $weighted = collect($subject['assessments'])->pluck('weighted')->filter(fn ($value) => $value !== null)->sum();
+            $sequenceMarks = [];
+            foreach ($data['terms'] as $term) {
+                $termColumns = collect($data['evaluation_columns'] ?? [])->where('term_id', $term['id'])->values();
+                if ($termColumns->isEmpty()) { $sequenceMarks[] = null; continue; }
+                foreach ($termColumns as $column) {
+                    $assessment = collect($subject['assessments'])->first(fn (array $item): bool => $item['term_id'] === $column['term_id'] && ($item['column_label'] ?? $item['title']) === $column['label']);
+                    $sequenceMarks[] = $assessment['average'] ?? null;
+                }
             }
-            if (!$hasAssessment) {
-                $sheet->fromArray([[$subject['group'], $subject['name'], $subject['code'], '-', '-', null, $subject['coefficient'], null, 'No published grades']], null, "A{$row}");
-                $row++;
-            }
+            $sheet->fromArray([array_merge([$subject['group'], $subject['name']], $sequenceMarks, [$marks->count() ? round($marks->avg(), 2) : null, $subject['coefficient'], round((float) $weighted, 2), $marks->count() ? ($marks->avg() >= 10 ? 'Pass' : 'Needs improvement') : '-'])], null, "A{$row}");
+            $row++;
         }
         foreach ([1, 2, 3] as $group) {
             $total = $data['group_totals'][$group] ?? ['weighted_total' => 0, 'average' => null];
-            $sheet->fromArray([["Group {$group} total", '', '', '', '', $total['average'], '', $total['weighted_total'], '']], null, "A{$row}");
+            $sheet->fromArray([array_merge(["Group {$group} total", ''], array_fill(0, count($sequenceHeaders), ''), [$total['average'], '', $total['weighted_total'], ''])], null, "A{$row}");
             $sheet->getStyle("A{$row}:I{$row}")->getFont()->setBold(true);
             $row++;
         }
-        foreach (range('A', 'I') as $column) $sheet->getColumnDimension($column)->setAutoSize(true);
-        $sheet->getStyle('A6:I6')->getFont()->setBold(true);
+        foreach (range(1, count($headers)) as $column) $sheet->getColumnDimensionByColumn($column)->setAutoSize(true);
+        $sheet->getStyleByColumnAndRow(1, 5, count($headers), 6)->getFont()->setBold(true);
         $filename = 'annual-report-card-'.preg_replace('/\W+/', '-', strtolower($student->full_name)).'.xlsx';
         return response()->streamDownload(function () use ($book): void { (new Xlsx($book))->save('php://output'); }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
