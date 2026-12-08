@@ -40,7 +40,7 @@
 </div>
 
 <table class="grades">
-<thead><tr><th class="subject">{{ $labels['subject'] }}</th>@foreach($sequence_columns ?? [] as $column)<th class="number">{{ $column['label'] }}</th>@endforeach<th class="number">{{ $labels['average'] }}</th><th class="number">{{ $labels['coefficient'] }}</th><th class="number">{{ $labels['weighted'] }}</th><th class="appreciation">{{ $labels['remark'] }}</th></tr></thead>
+<thead><tr><th class="subject">{{ $labels['subject'] }}</th>@foreach($sequence_columns ?? [] as $column)<th class="number">{{ $column['label'] }}</th>@endforeach<th class="number">{{ $labels['average'] }}</th><th class="number">{{ $labels['coefficient'] }}</th><th class="number">{{ $language === 'fr' ? 'Total' : 'Total' }}</th><th class="appreciation">{{ $labels['remark'] }}</th></tr></thead>
 <tbody>
 @forelse($grades as $grade)
 @php
