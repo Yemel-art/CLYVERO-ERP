@@ -24,6 +24,7 @@ class AttachSubjectRequest extends FormRequest
             'subject_id' => ['required', 'uuid', Rule::exists('subjects', 'id')->where('school_id', $schoolId)->whereNull('deleted_at')],
             'teacher_id' => ['nullable', 'uuid', Rule::exists('teachers', 'id')->where('school_id', $schoolId)->whereNull('deleted_at')],
             'coefficient' => ['nullable', 'numeric', 'min:0.1', 'max:10'],
+            'report_group' => ['nullable', 'integer', Rule::in([1, 2, 3])],
             'weekly_frequency' => ['nullable', 'integer', 'min:1', 'max:15'],
         ];
     }

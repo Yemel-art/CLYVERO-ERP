@@ -233,6 +233,7 @@ class AcademicService extends BaseService
         Subject $subject,
         ?Teacher $teacher = null,
         int $weeklyFrequency = 3,
+        int $reportGroup = 1,
     ): SchoolClass {
         if ($subject->education_system !== 'both' && $subject->education_system !== $class->education_system) {
             throw ValidationException::withMessages([
@@ -247,6 +248,7 @@ class AcademicService extends BaseService
         $pivot = [
             'teacher_id' => $teacher?->id,
             'coefficient' => (float) $subject->coefficient,
+            'report_group' => $reportGroup,
             'weekly_frequency' => $weeklyFrequency,
             'updated_at' => now(),
         ];

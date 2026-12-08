@@ -44,6 +44,7 @@ class SchoolClassResource extends JsonResource
                 'pivot' => [
                     'teacher_id' => $s->pivot->teacher_id,
                     'coefficient' => (float) $s->pivot->coefficient,
+                    'report_group' => (int) $s->pivot->report_group,
                     'weekly_frequency' => (int) $s->pivot->weekly_frequency,
                 ],
             ])->all()),

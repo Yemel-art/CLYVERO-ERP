@@ -211,7 +211,7 @@ export function useRestoreClass() {
 export function useAttachSubjectToClass(classId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: { subject_id: string; teacher_id?: string | null; coefficient?: number; weekly_frequency?: number }) =>
+    mutationFn: (payload: { subject_id: string; teacher_id?: string | null; coefficient?: number; report_group?: 1 | 2 | 3; weekly_frequency?: number }) =>
       academicApi.attachSubject(classId, payload),
     onSuccess: (c: SchoolClass) => {
       qc.setQueryData(['academic', 'classes', 'detail', classId], c);
