@@ -17,6 +17,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -159,7 +160,7 @@ class ReportCardService
     public function downloadPdf(Student $student, Term $term): Response
     {
         $data = $this->buildData($student, $term);
-        $pdf = Pdf::loadView('reports.report-card-compact', $data)->setPaper('a4');
+        $pdf = Pdf::loadView('reports.report-card-compact', $data)->setPaper('a4', 'landscape');
         $filename = sprintf(
             'report-card_%s_%s.pdf',
             preg_replace('/\W+/', '-', strtolower($student->full_name)),
@@ -172,7 +173,7 @@ class ReportCardService
     public function streamPdf(Student $student, Term $term): Response
     {
         $data = $this->buildData($student, $term);
-        $pdf = Pdf::loadView('reports.report-card-compact', $data)->setPaper('a4');
+        $pdf = Pdf::loadView('reports.report-card-compact', $data)->setPaper('a4', 'landscape');
 
         return $pdf->stream("report-{$student->admission_number}.pdf");
     }
@@ -185,7 +186,8 @@ class ReportCardService
         $class = $enrollment?->schoolClass;
         abort_if($class === null, 422, 'The student was not enrolled in this academic year.');
         $terms = Term::query()->where('academic_year_id', $year->id)->orderBy('sequence')->get();
-        $assessments = Assessment::query()->published()->where('class_id', $class->id)->whereIn('term_id', $terms->pluck('id'))
+        $visibleTermIds = $terms->whereIn('status', [Term::STATUS_ACTIVE, Term::STATUS_CLOSED])->pluck('id');
+        $assessments = Assessment::query()->published()->where('class_id', $class->id)->whereIn('term_id', $visibleTermIds)
             ->with(['entries' => fn ($q) => $q->where('student_id', $student->id)])->get();
         $assessmentLabels = [];
         foreach ($assessments->groupBy('term_id') as $termId => $termAssessments) {
@@ -237,16 +239,18 @@ class ReportCardService
             $termColumns = collect($data['evaluation_columns'] ?? [])->where('term_id', $term['id'])->values();
             $sequenceHeaders = array_merge($sequenceHeaders, $termColumns->isEmpty() ? ['-'] : $termColumns->pluck('label')->all());
         }
-        $headers = array_merge(['Group', 'Subject'], $sequenceHeaders, ['Note /20', 'Coefficient', 'Total', 'Remark']);
-        $sheet->fromArray([['', '']], null, 'A5');
-        $columnOffset = 3;
+        $headers = array_merge(['Subject'], $sequenceHeaders, ['Note /20', 'Coefficient', 'Total', 'Appreciation']);
+        $sheet->fromArray([['']], null, 'A5');
+        $columnOffset = 2;
         foreach ($data['terms'] as $term) {
             $termColumns = collect($data['evaluation_columns'] ?? [])->where('term_id', $term['id'])->count();
             $span = max(1, $termColumns);
             $start = $columnOffset;
             $end = $columnOffset + $span - 1;
-            $sheet->setCellValueByColumnAndRow($start, 5, strtoupper($term['name']));
-            if ($end > $start) $sheet->mergeCellsByColumnAndRow($start, 5, $end, 5);
+            $startLetter = Coordinate::stringFromColumnIndex($start);
+            $endLetter = Coordinate::stringFromColumnIndex($end);
+            $sheet->setCellValue("{$startLetter}5", strtoupper($term['name']));
+            if ($end > $start) $sheet->mergeCells("{$startLetter}5:{$endLetter}5");
             $columnOffset = $end + 1;
         }
         $sheet->fromArray([$headers], null, 'A6');
@@ -263,12 +267,12 @@ class ReportCardService
                     $sequenceMarks[] = $assessment['average'] ?? null;
                 }
             }
-            $sheet->fromArray([array_merge([$subject['group'], $subject['name']], $sequenceMarks, [$marks->count() ? round($marks->avg(), 2) : null, $subject['coefficient'], round((float) $weighted, 2), $marks->count() ? ($marks->avg() >= 10 ? 'Pass' : 'Needs improvement') : '-'])], null, "A{$row}");
+            $sheet->fromArray([array_merge([$subject['name']], $sequenceMarks, [$marks->count() ? round($marks->avg(), 2) : null, $subject['coefficient'], round((float) $weighted, 2), $marks->count() ? ($marks->avg() >= 10 ? 'Pass' : 'Needs improvement') : '-'])], null, "A{$row}");
             $row++;
         }
         foreach ([1, 2, 3] as $group) {
             $total = $data['group_totals'][$group] ?? ['weighted_total' => 0, 'average' => null];
-            $sheet->fromArray([array_merge(["Group {$group} total", ''], array_fill(0, count($sequenceHeaders), ''), [$total['average'], '', $total['weighted_total'], ''])], null, "A{$row}");
+            $sheet->fromArray([array_merge(["Group {$group} total"], array_fill(0, count($sequenceHeaders), ''), [$total['average'], '', $total['weighted_total'], ''])], null, "A{$row}");
             $sheet->getStyle("A{$row}:I{$row}")->getFont()->setBold(true);
             $row++;
         }
