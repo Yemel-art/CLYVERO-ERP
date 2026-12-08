@@ -40,7 +40,7 @@
 </div>
 
 <table class="grades">
-<thead><tr><th class="subject">{{ $labels['subject'] }}</th><th class="code">{{ $labels['code'] }}</th><th class="number">{{ $labels['average'] }}</th><th class="number">{{ $labels['coefficient'] }}</th><th class="number">{{ $labels['weighted'] }}</th><th class="appreciation">{{ $labels['remark'] }}</th></tr></thead>
+<thead><tr><th class="subject">{{ $labels['subject'] }}</th>@foreach($sequence_columns ?? [] as $column)<th class="number">{{ $column['label'] }}</th>@endforeach<th class="number">{{ $labels['average'] }}</th><th class="number">{{ $labels['coefficient'] }}</th><th class="number">{{ $labels['weighted'] }}</th><th class="appreciation">{{ $labels['remark'] }}</th></tr></thead>
 <tbody>
 @forelse($grades as $grade)
 @php
@@ -59,11 +59,11 @@
         $subjectRemark = $language === 'fr' ? 'Insuffisant' : 'Needs improvement';
     }
 @endphp
-<tr><td class="subject">{{ $grade['name'] }}</td><td class="code">{{ $grade['code'] }}</td><td class="number">{{ $grade['average'] !== null ? number_format($grade['average'],2) : '-' }}</td><td class="number">{{ number_format($grade['coefficient'],1) }}</td><td class="number">{{ $weighted !== null ? number_format($weighted,2) : '-' }}</td><td class="appreciation">{{ $subjectRemark }}</td></tr>
+<tr><td class="subject">{{ $grade['name'] }}</td>@foreach($sequence_columns ?? [] as $column)<td class="number">{{ optional(collect($grade['assessments'] ?? [])->firstWhere('column_label', $column['label']))['average'] ?? '' }}</td>@endforeach<td class="number">{{ $grade['average'] !== null ? number_format($grade['average'],2) : '-' }}</td><td class="number">{{ number_format($grade['coefficient'],1) }}</td><td class="number">{{ $weighted !== null ? number_format($weighted,2) : '-' }}</td><td class="appreciation">{{ $subjectRemark }}</td></tr>
 @empty
-<tr><td colspan="6" style="text-align:center;padding:2mm">{{ $labels['no_grades'] }}</td></tr>
+<tr><td colspan="{{ 5 + count($sequence_columns ?? []) }}" style="text-align:center;padding:2mm">{{ $labels['no_grades'] }}</td></tr>
 @endforelse
-<tr class="total-row"><td colspan="3" style="text-align:right">{{ $language === 'fr' ? 'TOTAUX' : 'TOTALS' }}</td><td class="number">{{ number_format($overall['total_coefficient'],1) }}</td><td class="number">{{ $overall['average'] !== null ? number_format($weightedGrandTotal,2) : '-' }}</td><td>{{ $overall['remark'] }}</td></tr>
+<tr class="total-row"><td colspan="{{ 2 + count($sequence_columns ?? []) }}" style="text-align:right">{{ $language === 'fr' ? 'TOTAUX' : 'TOTALS' }}</td><td class="number">{{ number_format($overall['total_coefficient'],1) }}</td><td class="number">{{ $overall['average'] !== null ? number_format($weightedGrandTotal,2) : '-' }}</td><td>{{ $overall['remark'] }}</td></tr>
 </tbody></table>
 
 <table class="summary-grid no-break"><tr>
