@@ -15,6 +15,9 @@ use App\Services\Grades\GradesService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Builds bilingual, printable term report cards.
@@ -190,6 +193,30 @@ class ReportCardService
         return ['student' => ['id' => $student->id, 'full_name' => $student->full_name, 'admission_number' => $student->admission_number,
             'class' => $class->name, 'academic_year' => $year->title], 'terms' => $terms->map(fn (Term $term) => ['id' => $term->id, 'name' => $term->name, 'sequence' => $term->sequence])->values(),
             'subjects' => $rows, 'group_totals' => $groupTotals];
+    }
+
+    public function downloadAnnualExcel(Student $student, AcademicYear $year): StreamedResponse
+    {
+        $data = $this->buildAnnualData($student, $year);
+        $book = new Spreadsheet();
+        $sheet = $book->getActiveSheet();
+        $sheet->setTitle('Annual Report');
+        $sheet->fromArray([['ANNUAL REPORT CARD'], ['Student', $data['student']['full_name']], ['Class', $data['student']['class']], ['Academic year', $data['student']['academic_year']], []]);
+        $sheet->fromArray([['Group', 'Subject', 'Code', 'Evaluation', 'Term', 'Mark /20', 'Coefficient', 'Weighted', 'Remark']], null, 'A6');
+        $row = 7;
+        foreach ($data['subjects'] as $subject) {
+            foreach ($subject['assessments'] as $assessment) {
+                $mark = $assessment['average'];
+                $remark = $mark === null ? '-' : ($mark >= 10 ? 'Pass' : 'Needs improvement');
+                $term = collect($data['terms'])->firstWhere('id', $assessment['term_id']);
+                $sheet->fromArray([[$subject['group'], $subject['name'], $subject['code'], $assessment['title'], $term['name'] ?? '', $mark, $assessment['coefficient'], $assessment['weighted'], $remark]], null, "A{$row}");
+                $row++;
+            }
+        }
+        foreach (range('A', 'I') as $column) $sheet->getColumnDimension($column)->setAutoSize(true);
+        $sheet->getStyle('A6:I6')->getFont()->setBold(true);
+        $filename = 'annual-report-card-'.preg_replace('/\W+/', '-', strtolower($student->full_name)).'.xlsx';
+        return response()->streamDownload(function () use ($book): void { (new Xlsx($book))->save('php://output'); }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     /**

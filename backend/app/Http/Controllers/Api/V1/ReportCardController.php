@@ -64,4 +64,12 @@ final class ReportCardController extends ApiController
         $year = AcademicYear::findOrFail($yearId);
         return $this->ok($this->reports->buildAnnualData($student, $year), 'Annual report data.');
     }
+
+    public function annualExcel(Request $request, string $studentId, string $yearId): Response
+    {
+        abort_unless($request->user()?->hasPermission('report_card.view'), 403);
+        $student = Student::findOrFail($studentId);
+        $this->authorize('view', $student);
+        return $this->reports->downloadAnnualExcel($student, AcademicYear::findOrFail($yearId));
+    }
 }

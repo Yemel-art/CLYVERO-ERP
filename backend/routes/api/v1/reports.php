@@ -21,4 +21,6 @@ Route::prefix('reports')->group(function (): void {
         ->where(['studentId' => '[0-9a-f-]{36}', 'termId' => '[0-9a-f-]{36}']);
     Route::get('/students/{studentId}/years/{yearId}/annual-data', [ReportCardController::class, 'annualData'])
         ->where(['studentId' => '[0-9a-f-]{36}', 'yearId' => '[0-9a-f-]{36}']);
+    Route::get('/students/{studentId}/years/{yearId}/annual-excel', [ReportCardController::class, 'annualExcel'])
+        ->where(['studentId' => '[0-9a-f-]{36}', 'yearId' => '[0-9a-f-]{36}']);
 });
