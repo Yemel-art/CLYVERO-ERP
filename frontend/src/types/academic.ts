@@ -36,6 +36,7 @@ export interface Subject {
 export interface ClassSubjectPivot {
   teacher_id: string | null;
   coefficient: number;
+  report_group: 1 | 2 | 3;
   weekly_frequency: number;
 }
 

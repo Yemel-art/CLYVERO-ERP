@@ -208,8 +208,9 @@ final class AcademicController extends ApiController
         $subject = Subject::findOrFail($request->input('subject_id'));
         $teacher = $request->input('teacher_id') ? Teacher::find($request->input('teacher_id')) : null;
         $weeklyFrequency = $request->integer('weekly_frequency', 3);
+        $reportGroup = $request->integer('report_group', 1);
 
-        $updated = $this->academic->attachSubject($class, $subject, $teacher, $weeklyFrequency);
+        $updated = $this->academic->attachSubject($class, $subject, $teacher, $weeklyFrequency, $reportGroup);
         return $this->ok(new SchoolClassResource($updated), 'Subject attached to class.');
     }
 

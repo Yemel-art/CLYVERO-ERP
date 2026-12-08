@@ -106,7 +106,7 @@ export const academicApi = {
     const { data } = await apiClient.post<ApiResponse<SchoolClass>>(`/classes/${id}/restore`);
     return unwrap(data);
   },
-  async attachSubject(classId: string, payload: { subject_id: string; teacher_id?: string | null; coefficient?: number; weekly_frequency?: number }) {
+  async attachSubject(classId: string, payload: { subject_id: string; teacher_id?: string | null; coefficient?: number; report_group?: 1 | 2 | 3; weekly_frequency?: number }) {
     const { data } = await apiClient.post<ApiResponse<SchoolClass>>(`/classes/${classId}/subjects`, payload);
     return unwrap(data);
   },

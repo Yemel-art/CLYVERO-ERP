@@ -40,6 +40,7 @@ export default function ClassDetailPage() {
   const [open, setOpen] = useState(false);
   const [subjectId, setSubjectId] = useState('');
   const [teacherId, setTeacherId] = useState('');
+  const [reportGroup, setReportGroup] = useState<1 | 2 | 3>(1);
   const [assigningSubjectId, setAssigningSubjectId] = useState<string | null>(null);
 
   const linkedSubjectIds = useMemo(() => new Set((c?.subjects ?? []).map((s) => s.id)), [c]);
@@ -54,10 +55,11 @@ export default function ClassDetailPage() {
       await attach.mutateAsync({
         subject_id: subjectId,
         teacher_id: teacherId || undefined,
+        report_group: reportGroup,
       });
       toast.success('Subject attached to class.');
       setOpen(false);
-      setSubjectId(''); setTeacherId('');
+      setSubjectId(''); setTeacherId(''); setReportGroup(1);
     } catch (err: any) {
       toast.error(err?.response?.data?.message ?? 'Could not attach subject.');
     }
@@ -200,7 +202,7 @@ export default function ClassDetailPage() {
                     <p className="font-medium text-ink">{s.name}</p>
                     <p className="text-xs text-secondary-500">
                       {s.code} · Coefficient {s.pivot.coefficient}
-                      {' · '}
+                      {' · Group '}{s.pivot.report_group ?? 1}
                     </p>
                   </div>
                   {canEditClass ? <select
@@ -216,6 +218,7 @@ export default function ClassDetailPage() {
                           subject_id: s.id,
                           teacher_id: selectedTeacherId,
                           weekly_frequency: s.pivot.weekly_frequency,
+                          report_group: s.pivot.report_group ?? 1,
                         });
                         toast.success(selectedTeacherId ? 'Teacher assigned to this class subject.' : 'Teacher assignment removed.');
                       } catch (err: any) {
@@ -235,6 +238,28 @@ export default function ClassDetailPage() {
                       {(teachersData?.data ?? []).find((teacher) => teacher.id === s.pivot.teacher_id)?.full_name ?? 'No teacher assigned'}
                     </span>
                   )}
+                  {canEditClass && <select
+                    aria-label={`Report-card group for ${s.name}`}
+                    value={String(s.pivot.report_group ?? 1)}
+                    onChange={async (event) => {
+                      try {
+                        await attach.mutateAsync({
+                          subject_id: s.id,
+                          teacher_id: s.pivot.teacher_id,
+                          weekly_frequency: s.pivot.weekly_frequency,
+                          report_group: Number(event.target.value) as 1 | 2 | 3,
+                        });
+                        toast.success('Report-card group updated.');
+                      } catch (err: any) {
+                        toast.error(err?.response?.data?.message ?? 'Could not update the report-card group.');
+                      }
+                    }}
+                    className="h-9 rounded-input border border-secondary-300 bg-surface px-2 text-sm"
+                  >
+                    <option value="1">Group 1</option>
+                    <option value="2">Group 2</option>
+                    <option value="3">Group 3</option>
+                  </select>}
                   {canEditClass && <button onClick={async () => {
                     if (!window.confirm(`Remove ${s.name} from this class?`)) return;
                     try { await detach.mutateAsync(s.id); toast.success('Subject removed.'); }
@@ -269,6 +294,15 @@ export default function ClassDetailPage() {
               className="h-10 rounded-input border border-secondary-300 bg-surface px-3 text-sm">
               <option value="">Assign later</option>
               {(teachersData?.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.full_name} · {t.employee_number}</option>)}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium text-secondary-700">Report-card group</label>
+            <select value={reportGroup} onChange={(e) => setReportGroup(Number(e.target.value) as 1 | 2 | 3)}
+              className="h-10 rounded-input border border-secondary-300 bg-surface px-3 text-sm">
+              <option value={1}>Group 1 — General education</option>
+              <option value={2}>Group 2 — Professional / technical</option>
+              <option value={3}>Group 3 — Sports / manual labour</option>
             </select>
           </div>
         </div>
