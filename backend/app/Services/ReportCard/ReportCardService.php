@@ -8,11 +8,16 @@ use App\Models\Student;
 use App\Models\Term;
 use App\Models\AcademicDecision;
 use App\Models\StudentEnrollment;
+use App\Models\Assessment;
+use App\Models\AcademicYear;
 use App\Services\Attendance\AttendanceService;
 use App\Services\Grades\GradesService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Builds bilingual, printable term report cards.
@@ -154,6 +159,84 @@ class ReportCardService
         $pdf = Pdf::loadView('reports.report-card-compact', $data)->setPaper('a4');
 
         return $pdf->stream("report-{$student->admission_number}.pdf");
+    }
+
+    /** @return array<string, mixed> */
+    public function buildAnnualData(Student $student, AcademicYear $year): array
+    {
+        $enrollment = StudentEnrollment::query()->where('student_id', $student->id)->where('academic_year_id', $year->id)
+            ->with(['schoolClass.subjects', 'schoolClass.academicYear.school'])->first();
+        $class = $enrollment?->schoolClass;
+        abort_if($class === null, 422, 'The student was not enrolled in this academic year.');
+        $terms = Term::query()->where('academic_year_id', $year->id)->orderBy('sequence')->get();
+        $assessments = Assessment::query()->published()->where('class_id', $class->id)->whereIn('term_id', $terms->pluck('id'))
+            ->with(['entries' => fn ($q) => $q->where('student_id', $student->id)])->get();
+        $rows = [];
+        foreach ($class->subjects as $subject) {
+            $subjectAssessments = $assessments->where('subject_id', $subject->id)->map(function (Assessment $assessment): array {
+                $entry = $assessment->entries->first();
+                $average = $entry?->score !== null ? round(((float) $entry->score / (float) $assessment->max_score) * 20, 2) : null;
+                return ['term_id' => $assessment->term_id, 'title' => $assessment->title, 'average' => $average,
+                    'coefficient' => (float) $assessment->weight, 'weighted' => $average === null ? null : round($average * (float) $assessment->weight, 2)];
+            })->values()->all();
+            $rows[] = ['id' => $subject->id, 'name' => $subject->name, 'code' => $subject->code,
+                'group' => (int) ($subject->pivot->report_group ?? 1), 'coefficient' => (float) $subject->pivot->coefficient,
+                'assessments' => $subjectAssessments];
+        }
+        $groupTotals = [];
+        foreach ([1, 2, 3] as $group) {
+            $groupRows = collect($rows)->where('group', $group);
+            $weighted = $groupRows->flatMap(fn (array $row) => $row['assessments'])->whereNotNull('weighted')->sum('weighted');
+            $weights = $groupRows->flatMap(fn (array $row) => $row['assessments'])->whereNotNull('average')->sum('coefficient');
+            $groupTotals[$group] = ['weighted_total' => round($weighted, 2), 'average' => $weights > 0 ? round($weighted / $weights, 2) : null];
+        }
+        return ['student' => ['id' => $student->id, 'full_name' => $student->full_name, 'admission_number' => $student->admission_number,
+            'class' => $class->name, 'academic_year' => $year->title], 'terms' => $terms->map(fn (Term $term) => ['id' => $term->id, 'name' => $term->name, 'sequence' => $term->sequence])->values(),
+            'subjects' => $rows, 'group_totals' => $groupTotals];
+    }
+
+    public function downloadAnnualExcel(Student $student, AcademicYear $year): StreamedResponse
+    {
+        $data = $this->buildAnnualData($student, $year);
+        $book = new Spreadsheet();
+        $sheet = $book->getActiveSheet();
+        $sheet->setTitle('Annual Report');
+        $sheet->fromArray([['ANNUAL REPORT CARD'], ['Student', $data['student']['full_name']], ['Class', $data['student']['class']], ['Academic year', $data['student']['academic_year']], []]);
+        $sheet->fromArray([['Group', 'Subject', 'Code', 'Evaluation', 'Term', 'Mark /20', 'Coefficient', 'Weighted', 'Remark']], null, 'A6');
+        $row = 7;
+        foreach ($data['subjects'] as $subject) {
+            $hasAssessment = false;
+            foreach ($subject['assessments'] as $assessment) {
+                $hasAssessment = true;
+                $mark = $assessment['average'];
+                $remark = $mark === null ? '-' : ($mark >= 10 ? 'Pass' : 'Needs improvement');
+                $term = collect($data['terms'])->firstWhere('id', $assessment['term_id']);
+                $sheet->fromArray([[$subject['group'], $subject['name'], $subject['code'], $assessment['title'], $term['name'] ?? '', $mark, $assessment['coefficient'], $assessment['weighted'], $remark]], null, "A{$row}");
+                $row++;
+            }
+            if (!$hasAssessment) {
+                $sheet->fromArray([[$subject['group'], $subject['name'], $subject['code'], '-', '-', null, $subject['coefficient'], null, 'No published grades']], null, "A{$row}");
+                $row++;
+            }
+        }
+        foreach ([1, 2, 3] as $group) {
+            $total = $data['group_totals'][$group] ?? ['weighted_total' => 0, 'average' => null];
+            $sheet->fromArray([["Group {$group} total", '', '', '', '', $total['average'], '', $total['weighted_total'], '']], null, "A{$row}");
+            $sheet->getStyle("A{$row}:I{$row}")->getFont()->setBold(true);
+            $row++;
+        }
+        foreach (range('A', 'I') as $column) $sheet->getColumnDimension($column)->setAutoSize(true);
+        $sheet->getStyle('A6:I6')->getFont()->setBold(true);
+        $filename = 'annual-report-card-'.preg_replace('/\W+/', '-', strtolower($student->full_name)).'.xlsx';
+        return response()->streamDownload(function () use ($book): void { (new Xlsx($book))->save('php://output'); }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
+    public function downloadAnnualPdf(Student $student, AcademicYear $year): Response
+    {
+        $data = $this->buildAnnualData($student, $year);
+        $pdf = Pdf::loadView('reports.annual-report-card', ['data' => $data])->setPaper('a4', 'landscape');
+        $filename = 'annual-report-card-'.preg_replace('/\\W+/', '-', strtolower($student->full_name)).'.pdf';
+        return $pdf->download($filename);
     }
 
     /**

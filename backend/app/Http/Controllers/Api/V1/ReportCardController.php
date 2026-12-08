@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Api\ApiController;
 use App\Models\Student;
 use App\Models\Term;
+use App\Models\AcademicYear;
 use App\Services\ReportCard\ReportCardService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -53,5 +54,30 @@ final class ReportCardController extends ApiController
         $term = Term::findOrFail($termId);
 
         return $this->reports->streamPdf($student, $term);
+    }
+
+    public function annualData(Request $request, string $studentId, string $yearId): JsonResponse
+    {
+        abort_unless($request->user()?->hasPermission('report_card.view'), 403);
+        $student = Student::findOrFail($studentId);
+        $this->authorize('view', $student);
+        $year = AcademicYear::findOrFail($yearId);
+        return $this->ok($this->reports->buildAnnualData($student, $year), 'Annual report data.');
+    }
+
+    public function annualExcel(Request $request, string $studentId, string $yearId): Response
+    {
+        abort_unless($request->user()?->hasPermission('report_card.view'), 403);
+        $student = Student::findOrFail($studentId);
+        $this->authorize('view', $student);
+        return $this->reports->downloadAnnualExcel($student, AcademicYear::findOrFail($yearId));
+    }
+
+    public function annualPdf(Request $request, string $studentId, string $yearId): Response
+    {
+        abort_unless($request->user()?->hasPermission('report_card.view'), 403);
+        $student = Student::findOrFail($studentId);
+        $this->authorize('view', $student);
+        return $this->reports->downloadAnnualPdf($student, AcademicYear::findOrFail($yearId));
     }
 }

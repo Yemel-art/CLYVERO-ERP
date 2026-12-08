@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { toast } from 'sonner';
-import { Download, Eye } from 'lucide-react';
+import { Download, Eye, FileSpreadsheet, FileText } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -80,6 +80,26 @@ export default function ReportCardsPage() {
     }
   };
 
+  const annualExcelFor = async (studentId: string, name: string) => {
+    if (!effectiveYear) return;
+    try {
+      const res = await apiClient.get(`/reports/students/${studentId}/years/${effectiveYear}/annual-excel`, { responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      const a = document.createElement('a'); a.href = url; a.download = `annual-report-${name.replace(/\s+/g, '-').toLowerCase()}.xlsx`; document.body.appendChild(a); a.click(); a.remove(); window.URL.revokeObjectURL(url);
+      toast.success(ui('Bulletin annuel Excel téléchargé.', 'Annual Excel report downloaded.'));
+    } catch { toast.error(ui('Impossible de télécharger le bulletin Excel.', 'Could not download the Excel report.')); }
+  };
+
+  const annualPdfFor = async (studentId: string, name: string) => {
+    if (!effectiveYear) return;
+    try {
+      const res = await apiClient.get(`/reports/students/${studentId}/years/${effectiveYear}/annual-pdf`, { responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      const a = document.createElement('a'); a.href = url; a.download = `annual-report-${name.replace(/\s+/g, '-').toLowerCase()}.pdf`; document.body.appendChild(a); a.click(); a.remove(); window.URL.revokeObjectURL(url);
+      toast.success(ui('Bulletin annuel PDF téléchargé.', 'Annual PDF report downloaded.'));
+    } catch { toast.error(ui('Impossible de télécharger le bulletin PDF.', 'Could not download the PDF report.')); }
+  };
+
   return (
     <div>
       <PageHeader
@@ -147,6 +167,10 @@ export default function ReportCardsPage() {
                       onClick={() => previewFor(s.id)}>{ui('Aperçu', 'Preview')}</Button>
                     <Button size="sm" leftIcon={<Download className="h-4 w-4" />}
                       onClick={() => downloadFor(s.id, s.full_name)}>{ui('Télécharger', 'Download')}</Button>
+                    <Button size="sm" variant="outline" leftIcon={<FileSpreadsheet className="h-4 w-4" />}
+                      onClick={() => annualExcelFor(s.id, s.full_name)}>{ui('Excel annuel', 'Annual Excel')}</Button>
+                    <Button size="sm" variant="outline" leftIcon={<FileText className="h-4 w-4" />}
+                      onClick={() => annualPdfFor(s.id, s.full_name)}>{ui('PDF annuel', 'Annual PDF')}</Button>
                   </div>
                 </li>
               ))}
