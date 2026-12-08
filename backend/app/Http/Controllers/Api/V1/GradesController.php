@@ -137,6 +137,11 @@ final class GradesController extends ApiController
             });
         }
 
+        $assessmentRows = $query->get();
+        foreach ($assessmentRows as $assessment) {
+            $this->grades->syncAssessmentStudents($assessment);
+        }
+
         $sheets = $query->orderByDesc('date')->orderByDesc('created_at')->get()
             ->groupBy('grade_sheet_id')
             ->map(function ($assessments, string $sheetId): array {
