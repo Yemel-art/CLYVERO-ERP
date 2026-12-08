@@ -43,7 +43,7 @@ class Subject extends Model
     public function classes(): BelongsToMany
     {
         return $this->belongsToMany(SchoolClass::class, 'class_subject', 'subject_id', 'class_id')
-            ->withPivot(['teacher_id', 'coefficient', 'weekly_frequency'])
+            ->withPivot(['teacher_id', 'coefficient', 'report_group', 'weekly_frequency'])
             ->withTimestamps();
     }
 
