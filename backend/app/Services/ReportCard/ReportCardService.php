@@ -205,18 +205,38 @@ class ReportCardService
         $sheet->fromArray([['Group', 'Subject', 'Code', 'Evaluation', 'Term', 'Mark /20', 'Coefficient', 'Weighted', 'Remark']], null, 'A6');
         $row = 7;
         foreach ($data['subjects'] as $subject) {
+            $hasAssessment = false;
             foreach ($subject['assessments'] as $assessment) {
+                $hasAssessment = true;
                 $mark = $assessment['average'];
                 $remark = $mark === null ? '-' : ($mark >= 10 ? 'Pass' : 'Needs improvement');
                 $term = collect($data['terms'])->firstWhere('id', $assessment['term_id']);
                 $sheet->fromArray([[$subject['group'], $subject['name'], $subject['code'], $assessment['title'], $term['name'] ?? '', $mark, $assessment['coefficient'], $assessment['weighted'], $remark]], null, "A{$row}");
                 $row++;
             }
+            if (!$hasAssessment) {
+                $sheet->fromArray([[$subject['group'], $subject['name'], $subject['code'], '-', '-', null, $subject['coefficient'], null, 'No published grades']], null, "A{$row}");
+                $row++;
+            }
+        }
+        foreach ([1, 2, 3] as $group) {
+            $total = $data['group_totals'][$group] ?? ['weighted_total' => 0, 'average' => null];
+            $sheet->fromArray([["Group {$group} total", '', '', '', '', $total['average'], '', $total['weighted_total'], '']], null, "A{$row}");
+            $sheet->getStyle("A{$row}:I{$row}")->getFont()->setBold(true);
+            $row++;
         }
         foreach (range('A', 'I') as $column) $sheet->getColumnDimension($column)->setAutoSize(true);
         $sheet->getStyle('A6:I6')->getFont()->setBold(true);
         $filename = 'annual-report-card-'.preg_replace('/\W+/', '-', strtolower($student->full_name)).'.xlsx';
         return response()->streamDownload(function () use ($book): void { (new Xlsx($book))->save('php://output'); }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
+    public function downloadAnnualPdf(Student $student, AcademicYear $year): Response
+    {
+        $data = $this->buildAnnualData($student, $year);
+        $pdf = Pdf::loadView('reports.annual-report-card', ['data' => $data])->setPaper('a4', 'landscape');
+        $filename = 'annual-report-card-'.preg_replace('/\\W+/', '-', strtolower($student->full_name)).'.pdf';
+        return $pdf->download($filename);
     }
 
     /**
