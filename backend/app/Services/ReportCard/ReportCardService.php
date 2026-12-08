@@ -190,9 +190,17 @@ class ReportCardService
             $weights = $groupRows->flatMap(fn (array $row) => $row['assessments'])->whereNotNull('average')->sum('coefficient');
             $groupTotals[$group] = ['weighted_total' => round($weighted, 2), 'average' => $weights > 0 ? round($weighted / $weights, 2) : null];
         }
+        $evaluationColumns = [];
+        foreach ($terms as $term) {
+            foreach ($assessments->where('term_id', $term->id)->values() as $index => $assessment) {
+                $label = trim((string) $assessment->title) ?: 'ES'.($index + 1);
+                $key = $term->id.'-'.$label;
+                $evaluationColumns[$key] ??= ['key' => $key, 'term_id' => $term->id, 'term_name' => $term->name, 'label' => $label];
+            }
+        }
         return ['student' => ['id' => $student->id, 'full_name' => $student->full_name, 'admission_number' => $student->admission_number,
             'class' => $class->name, 'academic_year' => $year->title], 'terms' => $terms->map(fn (Term $term) => ['id' => $term->id, 'name' => $term->name, 'sequence' => $term->sequence])->values(),
-            'subjects' => $rows, 'group_totals' => $groupTotals];
+            'subjects' => $rows, 'evaluation_columns' => array_values($evaluationColumns), 'group_totals' => $groupTotals];
     }
 
     public function downloadAnnualExcel(Student $student, AcademicYear $year): StreamedResponse
