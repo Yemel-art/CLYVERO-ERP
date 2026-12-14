@@ -12,15 +12,6 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { useSubjects, useCreateSubject, useUpdateSubject, useArchiveSubject, useRestoreSubject } from '@/hooks/academic';
 import type { Subject } from '@/types/academic';
 
-const DEFAULT_COLORS = [
-  '#2563eb', '#7c3aed', '#dc2626', '#16a34a', '#ea580c',
-  '#0891b2', '#db2777', '#ca8a04', '#4f46e5', '#9333ea',
-  '#0f766e', '#65a30d', '#f59e0b', '#be123c', '#475569',
-  '#0369a1', '#6d28d9', '#b91c1c', '#15803d', '#c2410c',
-  '#0e7490', '#be185d', '#a16207', '#3730a3', '#7e22ce',
-  '#115e59', '#3f6212', '#d97706', '#9f1239', '#334155',
-];
-
 export default function SubjectsPage() {
   const [search, setSearch] = useState('');
   const [showArchived, setShowArchived] = useState(false);
@@ -37,25 +28,22 @@ export default function SubjectsPage() {
   const [code, setCode] = useState('');
   const [coefficient, setCoefficient] = useState(1);
   const [educationSystem, setEducationSystem] = useState<'both' | 'secondary_general' | 'secondary_technical'>('both');
-  const [color, setColor] = useState(DEFAULT_COLORS[0]);
   const [description, setDescription] = useState('');
 
   const openCreate = () => {
     setEditing(null);
-    const usedColors = new Set((subjects ?? []).filter((subject) => subject.is_active).map((subject) => subject.color.toLowerCase()));
-    const firstAvailableColor = DEFAULT_COLORS.find((candidate) => !usedColors.has(candidate.toLowerCase())) ?? DEFAULT_COLORS[0];
-    setName(''); setCode(''); setCoefficient(1); setColor(firstAvailableColor); setDescription('');
+    setName(''); setCode(''); setCoefficient(1); setDescription('');
     setOpen(true);
   };
 
   const openEdit = (s: Subject) => {
     setEditing(s);
-    setName(s.name); setCode(s.code); setCoefficient(s.coefficient); setEducationSystem(s.education_system ?? 'both'); setColor(s.color); setDescription(s.description ?? '');
+    setName(s.name); setCode(s.code); setCoefficient(s.coefficient); setEducationSystem(s.education_system ?? 'both'); setDescription(s.description ?? '');
     setOpen(true);
   };
 
   const submit = async () => {
-    const payload = { name, code, education_system: educationSystem, coefficient, color, description: description || null };
+    const payload = { name, code, education_system: educationSystem, coefficient, description: description || null };
     try {
       if (editing) {
         await update.mutateAsync(payload);
@@ -170,17 +158,6 @@ export default function SubjectsPage() {
               <option value="secondary_general">Secondary General</option>
               <option value="secondary_technical">Secondary Technical</option>
             </select>
-          </div>
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-secondary-700">Color</label>
-            <div className="flex flex-wrap gap-2">
-              {DEFAULT_COLORS.map((c) => (
-                <button key={c} onClick={() => setColor(c)} type="button"
-                  title={`Select ${c}`}
-                  className={`h-8 w-8 rounded-full ring-2 ring-offset-2 ${color === c ? 'ring-primary-600' : 'ring-transparent'}`}
-                  style={{ backgroundColor: c }} aria-label={`Color ${c}`} />
-              ))}
-            </div>
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-secondary-700">Description</label>
