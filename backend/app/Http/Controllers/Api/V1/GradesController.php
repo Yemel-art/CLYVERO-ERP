@@ -138,6 +138,10 @@ final class GradesController extends ApiController
         }
 
         $assessmentRows = $query->get();
+        foreach ($assessmentRows->pluck('grade_sheet_id')->filter()->unique() as $gradeSheetId) {
+            $this->grades->syncGradeSheetSubjects((string) $gradeSheetId);
+        }
+        $assessmentRows = $query->get();
         foreach ($assessmentRows as $assessment) {
             $this->grades->syncAssessmentStudents($assessment);
         }
