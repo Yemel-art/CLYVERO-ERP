@@ -2,6 +2,21 @@ import { apiClient, unwrap } from './client';
 import type { ApiResponse } from '@/types/api';
 import type { AcademicYear, Term, Subject, SchoolClass, PromotionPolicy, AcademicDecision } from '@/types/academic';
 
+/**
+ * The API pages list endpoints (30–50 rows by default, 100 max). Pickers and
+ * catalogue lists need every row, so keep requesting pages until the last one.
+ */
+async function fetchAllPages<T>(url: string, params: Record<string, unknown>): Promise<T[]> {
+  const all: T[] = [];
+  for (let page = 1; page <= 100; page += 1) {
+    const { data } = await apiClient.get<ApiResponse<T[]>>(url, { params: { ...params, per_page: 100, page } });
+    all.push(...(unwrap(data) ?? []));
+    const lastPage = data.success ? Number(data.meta?.last_page ?? 1) : 1;
+    if (page >= lastPage) break;
+  }
+  return all;
+}
+
 export const academicApi = {
   // ─── Academic Years ─────────────────────────────────────────────
   async listYears() {
@@ -57,8 +72,7 @@ export const academicApi = {
 
   // ─── Subjects ───────────────────────────────────────────────────
   async listSubjects(params: { q?: string; is_active?: boolean; include_archived?: boolean; education_system?: 'secondary_general' | 'secondary_technical'; per_page?: number } = {}) {
-    const { data } = await apiClient.get<ApiResponse<Subject[]>>('/subjects', { params });
-    return unwrap(data);
+    return fetchAllPages<Subject>('/subjects', params);
   },
   async getSubject(id: string) {
     const { data } = await apiClient.get<ApiResponse<Subject>>(`/subjects/${id}`);
@@ -83,8 +97,7 @@ export const academicApi = {
 
   // ─── Classes ────────────────────────────────────────────────────
   async listClasses(params: { q?: string; academic_year_id?: string; include_archived?: boolean; per_page?: number } = {}) {
-    const { data } = await apiClient.get<ApiResponse<SchoolClass[]>>('/classes', { params });
-    return unwrap(data);
+    return fetchAllPages<SchoolClass>('/classes', params);
   },
   async getClass(id: string) {
     const { data } = await apiClient.get<ApiResponse<SchoolClass>>(`/classes/${id}`);
