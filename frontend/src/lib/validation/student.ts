@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { CYCLES, type Cycle } from '@/config/student';
 
 const genderSchema = z.enum(['male', 'female'], {
-  required_error: 'Please select a gender.',
+  error: 'Please select a gender.',
 });
 const cycleValues = CYCLES.map((cycle) => cycle.value) as [Cycle, ...Cycle[]];
 const earliestDob = new Date('1950-01-01');
@@ -44,7 +44,7 @@ export const studentSchema = z.object({
     .refine((value) => new Date(value) <= new Date(), 'Enrollment date cannot be in the future.'),
   previous_school: z.string().max(160).optional().or(z.literal('')),
   initial_payment: z.coerce.number().min(0).optional(),
-  cycle: z.enum(cycleValues, { required_error: 'Please select the student\'s education system.' }),
+  cycle: z.enum(cycleValues, { error: 'Please select the student\'s education system.' }),
   speciality: z.string().max(80).optional().or(z.literal('')),
   emergency_contact_name: z.string().max(120).optional().or(z.literal('')),
   emergency_contact_phone: z.string().max(30).optional().or(z.literal('')),
@@ -80,9 +80,10 @@ export const studentSchema = z.object({
   }
 });
 
-export type StudentFormValues = z.infer<typeof studentSchema>;
+export type StudentFormValues = z.input<typeof studentSchema>;
+export type StudentFormData = z.output<typeof studentSchema>;
 
-export function cleanStudentPayload(values: StudentFormValues): Record<string, unknown> {
+export function cleanStudentPayload(values: StudentFormData): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(values)) {
     if (value === '' || value === undefined) continue;
