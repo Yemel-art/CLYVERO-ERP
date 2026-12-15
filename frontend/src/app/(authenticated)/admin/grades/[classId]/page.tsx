@@ -52,7 +52,7 @@ export default function ClassGradebookPage() {
   const activeTerm = terms?.find((term) => term.status === 'active') ?? terms?.[0];
   const termId = requestedTermId ?? activeTerm?.id;
   const { data: assessments } = useAssessments({ class_id: classId, term_id: termId }, false);
-  const { data: gradeSheets } = useGradeSheets(classId, termId);
+  const { data: gradeSheets, refetch: refetchGradeSheets } = useGradeSheets(classId, termId);
   const createSheet = useCreateGradeSheet();
   const updateSheet = useUpdateGradeSheet();
   const publishSheet = usePublishGradeSheet();
@@ -112,7 +112,11 @@ export default function ClassGradebookPage() {
     }
   };
 
-  const openSheet = (sheet: GradeSheet) => {
+  const openSheet = async (listedSheet: GradeSheet) => {
+    // Reload first so subjects added to the class since the list was loaded
+    // are included (the server adds them to the sheet without touching marks).
+    const fresh = await refetchGradeSheets();
+    const sheet = fresh.data?.find((item) => item.id === listedSheet.id) ?? listedSheet;
     const values: Record<string, Record<string, string>> = {};
     sheet.students.forEach((student) => {
       values[student.id] = {};
@@ -127,19 +131,26 @@ export default function ClassGradebookPage() {
 
   const saveEditedSheet = async () => {
     if (!editingSheet) return;
-    const missing = editingSheet.students.some((student) => editingSheet.subjects.some(
-      (subject) => (editScores[student.id]?.[subject.id] ?? '').trim() === '',
-    ));
-    if (missing) { toast.error('Complete every mark before saving.'); return; }
+    const isBlank = (studentId: string, subjectId: string) =>
+      (editScores[studentId]?.[subjectId] ?? '').trim() === '';
+    // A mark that was already saved may be corrected but never erased. Cells
+    // that never had a mark (e.g. a subject added to the class later) may stay
+    // empty: that subject is simply still awaiting assessment.
+    const cleared = editingSheet.students.some((student) => editingSheet.subjects.some((subject) => {
+      const saved = student.scores[subject.id];
+      return saved !== null && saved !== undefined && isBlank(student.id, subject.id);
+    }));
+    if (cleared) { toast.error('A saved mark cannot be left empty. Enter a corrected mark instead.'); return; }
+    const scores = editingSheet.subjects.flatMap((subject) => editingSheet.students
+      .filter((student) => !isBlank(student.id, subject.id))
+      .map((student) => ({
+        assessment_id: subject.assessment_id,
+        student_id: student.id,
+        score: Number(editScores[student.id][subject.id]),
+      })));
+    if (scores.length === 0) { toast.error('Enter at least one mark before saving.'); return; }
     try {
-      await updateSheet.mutateAsync({
-        sheetId: editingSheet.id,
-        scores: editingSheet.subjects.flatMap((subject) => editingSheet.students.map((student) => ({
-          assessment_id: subject.assessment_id,
-          student_id: student.id,
-          score: Number(editScores[student.id][subject.id]),
-        }))),
-      });
+      await updateSheet.mutateAsync({ sheetId: editingSheet.id, scores });
       toast.success('Grade corrections saved.');
       setEditingSheet(null);
     } catch (error: any) {
@@ -247,7 +258,7 @@ export default function ClassGradebookPage() {
                       <td className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button size="sm" variant="outline"
-                            leftIcon={<Pencil className="h-3 w-3" />} onClick={() => openSheet(sheet)}>Open & edit</Button>
+                            leftIcon={<Pencil className="h-3 w-3" />} onClick={() => void openSheet(sheet)}>Open & edit</Button>
                           {sheet.status === 'draft' && <Button size="sm" leftIcon={<Send className="h-3 w-3" />}
                             isLoading={publishSheet.isPending} onClick={() => void publishGradeSheet(sheet)}>Publish</Button>}
                         </div>
@@ -361,6 +372,10 @@ export default function ClassGradebookPage() {
                   {editingSheet.subjects.map((subject) => (
                     <th key={subject.id} className="min-w-28 px-2 py-3 text-center">
                       {subject.name}<span className="block font-normal">/{editingSheet.max_score}</span>
+                      {editingSheet.students.every((student) => student.scores[subject.id] === null
+                        || student.scores[subject.id] === undefined) && (
+                        <span className="block font-normal text-warning-dark">Awaiting marks</span>
+                      )}
                     </th>
                   ))}
                 </tr>

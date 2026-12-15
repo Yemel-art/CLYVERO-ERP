@@ -215,6 +215,8 @@ export function useAttachSubjectToClass(classId: string) {
       academicApi.attachSubject(classId, payload),
     onSuccess: (c: SchoolClass) => {
       qc.setQueryData(['academic', 'classes', 'detail', classId], c);
+      // Grade sheets and report cards follow the class subject list.
+      void qc.invalidateQueries({ queryKey: ['grades'] });
     },
   });
 }
@@ -225,6 +227,8 @@ export function useDetachSubjectFromClass(classId: string) {
     mutationFn: (subjectId: string) => academicApi.detachSubject(classId, subjectId),
     onSuccess: (c: SchoolClass) => {
       qc.setQueryData(['academic', 'classes', 'detail', classId], c);
+      // Grade sheets and report cards follow the class subject list.
+      void qc.invalidateQueries({ queryKey: ['grades'] });
     },
   });
 }

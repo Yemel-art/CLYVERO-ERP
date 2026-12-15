@@ -214,12 +214,22 @@ class GradesService extends BaseService
     public function syncGradeSheetSubjects(string $gradeSheetId): void
     {
         $this->transaction(function () use ($gradeSheetId): void {
-            $assessments = Assessment::query()->where('grade_sheet_id', $gradeSheetId)->get();
+            $classId = Assessment::query()->where('grade_sheet_id', $gradeSheetId)->value('class_id');
+            if ($classId === null) return;
+
+            // Serialise concurrent syncs of the same class (two admins opening
+            // the sheet at once) so a missing subject is inserted only once.
+            $class = SchoolClass::query()->whereKey($classId)->lockForUpdate()->firstOrFail();
+
+            // Re-read after taking the lock so rows added by a concurrent sync
+            // are seen. Existing assessments and their marks are never touched.
+            $assessments = Assessment::query()->where('grade_sheet_id', $gradeSheetId)
+                ->orderBy('created_at')->get();
             $first = $assessments->first();
             if ($first === null) return;
 
             $existingSubjectIds = $assessments->pluck('subject_id')->all();
-            $subjects = SchoolClass::query()->findOrFail($first->class_id)->subjects()
+            $subjects = $class->subjects()
                 ->whereNotIn('subjects.id', $existingSubjectIds)->get();
             foreach ($subjects as $subject) {
                 $pivot = DB::table('class_subject')->where('class_id', $first->class_id)->where('subject_id', $subject->id)->first();

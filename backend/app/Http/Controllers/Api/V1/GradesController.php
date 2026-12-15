@@ -137,8 +137,15 @@ final class GradesController extends ApiController
             });
         }
 
-        $assessmentRows = $query->get();
-        foreach ($assessmentRows->pluck('grade_sheet_id')->filter()->unique() as $gradeSheetId) {
+        // Add subjects attached to the class after each sheet was saved.
+        // Read sheet ids without the teacher filter so a teacher opening the
+        // page also triggers the sync for subjects assigned to them later.
+        $sheetIds = Assessment::query()
+            ->whereNotNull('grade_sheet_id')
+            ->where('class_id', $filters['class_id'])
+            ->where('term_id', $filters['term_id'])
+            ->distinct()->pluck('grade_sheet_id');
+        foreach ($sheetIds as $gradeSheetId) {
             $this->grades->syncGradeSheetSubjects((string) $gradeSheetId);
         }
         $assessmentRows = $query->get();
