@@ -47,7 +47,10 @@ export function useGradeSheets(classId: string | undefined, termId: string | und
     queryKey: ['grades', 'sheets', classId, termId],
     queryFn: () => gradesApi.listGradeSheets(classId as string, termId as string),
     enabled: Boolean(classId && termId),
-    staleTime: 2 * 60 * 1000,
+    // Always reload: the server adds subjects attached to the class after a
+    // sheet was saved, so a cached copy could hide a newly added subject.
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 }
 

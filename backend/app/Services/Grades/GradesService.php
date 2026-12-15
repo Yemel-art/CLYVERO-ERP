@@ -207,6 +207,48 @@ class GradesService extends BaseService
         return $assessment->fresh() ?? $assessment;
     }
 
+    /**
+     * Add subjects attached to the class after a grade sheet was created.
+     * Existing assessments and entries are never changed.
+     */
+    public function syncGradeSheetSubjects(string $gradeSheetId): void
+    {
+        $this->transaction(function () use ($gradeSheetId): void {
+            $classId = Assessment::query()->where('grade_sheet_id', $gradeSheetId)->value('class_id');
+            if ($classId === null) return;
+
+            // Serialise concurrent syncs of the same class (two admins opening
+            // the sheet at once) so a missing subject is inserted only once.
+            $class = SchoolClass::query()->whereKey($classId)->lockForUpdate()->firstOrFail();
+
+            // Re-read after taking the lock so rows added by a concurrent sync
+            // are seen. Existing assessments and their marks are never touched.
+            $assessments = Assessment::query()->where('grade_sheet_id', $gradeSheetId)
+                ->orderBy('created_at')->get();
+            $first = $assessments->first();
+            if ($first === null) return;
+
+            $existingSubjectIds = $assessments->pluck('subject_id')->all();
+            $subjects = $class->subjects()
+                ->whereNotIn('subjects.id', $existingSubjectIds)->get();
+            foreach ($subjects as $subject) {
+                $pivot = DB::table('class_subject')->where('class_id', $first->class_id)->where('subject_id', $subject->id)->first();
+                $this->createAssessment([
+                    'grade_sheet_id' => $gradeSheetId,
+                    'term_id' => $first->term_id,
+                    'class_id' => $first->class_id,
+                    'subject_id' => $subject->id,
+                    'teacher_id' => $pivot?->teacher_id,
+                    'title' => $first->title,
+                    'type' => $first->type,
+                    'date' => $first->date,
+                    'max_score' => $first->max_score,
+                    'weight' => $first->weight,
+                ]);
+            }
+        });
+    }
+
     // ─── Reporting ──────────────────────────────────────────────────
 
     /**
