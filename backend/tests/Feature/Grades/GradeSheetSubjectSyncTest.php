@@ -74,7 +74,7 @@ final class GradeSheetSubjectSyncTest extends TestCase
 
         // 1-2. Assign four subjects to the class.
         foreach ($subjects as $subject) {
-            $this->postJson("/api/v1/academic/classes/{$class->id}/subjects", ['subject_id' => $subject->id])->assertOk();
+            $this->postJson("/api/v1/classes/{$class->id}/subjects", ['subject_id' => $subject->id])->assertOk();
         }
 
         // 3-4. Create and save a grade sheet with marks for the four subjects.
@@ -102,7 +102,7 @@ final class GradeSheetSubjectSyncTest extends TestCase
         $this->assertCount(8, $marksBefore);
 
         // 5-6. Add a fifth subject to the class.
-        $this->postJson("/api/v1/academic/classes/{$class->id}/subjects", ['subject_id' => $chemistry->id])->assertOk();
+        $this->postJson("/api/v1/classes/{$class->id}/subjects", ['subject_id' => $chemistry->id])->assertOk();
 
         // 7-9. Open the sheet: Chemistry now appears, with no marks.
         $sheet = $this->fetchSheet($class, $term, $sheetId);
@@ -162,7 +162,7 @@ final class GradeSheetSubjectSyncTest extends TestCase
 
         // Removing a subject from the class keeps its historical marks.
         $physicsAssessment = Assessment::query()->where('subject_id', $subjects[3]->id)->sole();
-        $this->deleteJson("/api/v1/academic/classes/{$class->id}/subjects/{$subjects[3]->id}")->assertOk();
+        $this->deleteJson("/api/v1/classes/{$class->id}/subjects/{$subjects[3]->id}")->assertOk();
         $this->fetchSheet($class, $term, $sheetId);
         $this->assertNotNull(Assessment::query()->find($physicsAssessment->id));
         $this->assertSame(2, GradeEntry::query()->where('assessment_id', $physicsAssessment->id)->whereNotNull('score')->count());
