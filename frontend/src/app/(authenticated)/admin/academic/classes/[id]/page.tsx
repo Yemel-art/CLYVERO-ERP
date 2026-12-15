@@ -31,7 +31,15 @@ export default function ClassDetailPage() {
   const { data: subjects } = useSubjects({ is_active: true, education_system: c?.education_system });
   const { data: teachersData } = useQuery({
     queryKey: ['teachers', 'list', { all: true }],
-    queryFn: () => teachersApi.list({ per_page: 100 }),
+    // Load every page so schools with more than 100 teachers see them all.
+    queryFn: async () => {
+      const first = await teachersApi.list({ per_page: 100, page: 1 });
+      const rest = await Promise.all(
+        Array.from({ length: Math.max(0, first.meta.last_page - 1) }, (_, i) =>
+          teachersApi.list({ per_page: 100, page: i + 2 })),
+      );
+      return { ...first, data: [...first.data, ...rest.flatMap((page) => page.data)] };
+    },
   });
 
   const attach = useAttachSubjectToClass(id);
